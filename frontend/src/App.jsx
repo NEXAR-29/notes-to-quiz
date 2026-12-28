@@ -655,9 +655,63 @@ export default function App() {
     n.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
 
+  const [isMobileScreen, setIsMobileScreen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false
+  );
+
+  useEffect(() => {
+    function handleResize() {
+      setIsMobileScreen(window.innerWidth < 768);
+    }
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const quizParam = new URLSearchParams(window.location.search).get("quiz");
   if (quizParam) {
     return <StudentQuiz quizId={quizParam} />;
+  }
+
+  if (isMobileScreen) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          background: "#0f0f0f",
+          color: "#ffffff",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "24px",
+          fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+        }}
+      >
+        <div
+          style={{
+            background: "#1c1c1c",
+            border: "1px solid #333333",
+            borderRadius: "18px",
+            padding: "32px 24px",
+            maxWidth: "380px",
+            width: "100%",
+            textAlign: "center",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "12px",
+          }}
+        >
+          <div className="sidebar-logo-mark">
+            <FileTextIcon width={24} height={24} />
+          </div>
+          <h1 style={{ margin: 0, fontSize: "1.35rem" }}>Desktop Only</h1>
+          <p style={{ margin: 0, color: "#cfcfcf", fontSize: "0.94rem", lineHeight: 1.55 }}>
+            This application is designed exclusively for desktop and laptop screens.
+            Please open this link on a desktop computer or laptop to continue.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (!isAuthenticated) {
