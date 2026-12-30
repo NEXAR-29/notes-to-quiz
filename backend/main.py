@@ -542,6 +542,7 @@ class CustomGenerateRequest(BaseModel):
     qtypes: List[str] = Field(default_factory=lambda: ["mcq"])
     topics: List[str] = Field(default_factory=list)
     prompt: str = Field(default="")
+    settings: dict = Field(default_factory=dict)
 
 
 @app.post("/api/notes/{note_id}/generate")
@@ -578,11 +579,18 @@ def generate_quiz_for_note(note_id: int, payload: CustomGenerateRequest) -> dict
             detail="AI question generation failed. Please verify your API key in backend/.env and try again.",
         )
     saved = _save_questions(note_id, qs)
+    if payload.settings:
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE notes SET quiz_settings_json = ? WHERE id = ?",
+                (json.dumps(payload.settings), note_id),
+            )
     return {
         "note": {"id": note["id"], "title": note["title"]},
         "questions": saved,
         "analysis": analysis,
         "prompt_used": user_prompt,
+        "settings": payload.settings,
     }
 
 
@@ -590,7 +598,7 @@ def generate_quiz_for_note(note_id: int, payload: CustomGenerateRequest) -> dict
 def get_note_questions(note_id: int) -> dict:
     with get_connection() as conn:
         note = conn.execute(
-            "SELECT id, title, length(content) AS character_count FROM notes WHERE id = ?",
+            "SELECT id, title, length(content) AS character_count, COALESCE(quiz_settings_json, '{}') AS quiz_settings_json FROM notes WHERE id = ?",
             (note_id,),
         ).fetchone()
         if not note:
@@ -598,7 +606,12 @@ def get_note_questions(note_id: int) -> dict:
         rows = conn.execute(
             "SELECT * FROM questions WHERE note_id = ? ORDER BY id ASC", (note_id,)
         ).fetchall()
-    return {"note": dict(note), "questions": [serialize_question(r) for r in rows]}
+    settings = json.loads(note["quiz_settings_json"] or "{}")
+    return {
+        "note": {"id": note["id"], "title": note["title"], "character_count": note["character_count"]},
+        "questions": [serialize_question(r) for r in rows],
+        "settings": settings,
+    }
 
 
 class QuestionCreateUpdateRequest(BaseModel):

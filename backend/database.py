@@ -115,6 +115,7 @@ def init_db() -> None:
         _ensure_column(conn, "notes", "topics_json", "TEXT DEFAULT '[]'")
         _ensure_column(conn, "notes", "concepts_json", "TEXT DEFAULT '[]'")
         _ensure_column(conn, "notes", "keywords_json", "TEXT DEFAULT '[]'")
+        _ensure_column(conn, "notes", "quiz_settings_json", "TEXT DEFAULT '{}'")
         _ensure_column(conn, "questions", "qtype", "TEXT NOT NULL DEFAULT 'mcq'")
         _ensure_column(conn, "questions", "difficulty", "TEXT NOT NULL DEFAULT 'Medium'")
         _ensure_column(conn, "questions", "answer_text", "TEXT DEFAULT ''")

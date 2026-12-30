@@ -2,9 +2,37 @@ import React, { useEffect, useState } from "react";
 
 const LABELS = ["a", "b", "c", "d"];
 
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function prepareQuestions(rawQuestions, settings) {
+  let list = [...rawQuestions];
+  if (settings?.shuffleQuestions) {
+    list = shuffleArray(list);
+  }
+  return list.map((q) => {
+    if (q.options && q.options.length > 0 && settings?.shuffleOptions) {
+      const tagged = q.options.map((text, origIdx) => ({ text, origIdx }));
+      return { ...q, displayOptions: shuffleArray(tagged) };
+    }
+    return {
+      ...q,
+      displayOptions: (q.options || []).map((text, origIdx) => ({ text, origIdx })),
+    };
+  });
+}
+
 export default function StudentQuiz({ quizId }) {
   const [note, setNote] = useState(null);
+  const [rawQuestions, setRawQuestions] = useState([]);
   const [questions, setQuestions] = useState([]);
+  const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -13,7 +41,8 @@ export default function StudentQuiz({ quizId }) {
   const [answers, setAnswers] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
-  const [startTime] = useState(() => Date.now());
+  const [showScoreView, setShowScoreView] = useState(false);
+  const [startTime, setStartTime] = useState(() => Date.now());
 
   useEffect(() => {
     async function loadQuiz() {
@@ -26,8 +55,12 @@ export default function StudentQuiz({ quizId }) {
           setError(data.detail || "Quiz not found.");
           return;
         }
+        const loadedSettings = data.settings || {};
+        const loadedQs = data.questions || [];
         setNote(data.note);
-        setQuestions(data.questions || []);
+        setSettings(loadedSettings);
+        setRawQuestions(loadedQs);
+        setQuestions(prepareQuestions(loadedQs, loadedSettings));
       } catch {
         setError("Could not load quiz. Please check your connection.");
       } finally {
@@ -36,6 +69,16 @@ export default function StudentQuiz({ quizId }) {
     }
     loadQuiz();
   }, [quizId]);
+
+  function handleRetake() {
+    setAnswers({});
+    setResult(null);
+    setShowScoreView(false);
+    setError("");
+    setStartTime(Date.now());
+    setQuestions(prepareQuestions(rawQuestions, settings));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -55,7 +98,7 @@ export default function StudentQuiz({ quizId }) {
           student_name: studentName.trim(),
           student_roll: registerNo.trim(),
           time_taken_seconds: elapsedSec,
-          answers: questions.map((q) => ({
+          answers: rawQuestions.map((q) => ({
             question_id: q.id,
             selected_index: answers[q.id]?.selected_index ?? -1,
             selected_text: answers[q.id]?.selected_text ?? "",
@@ -68,6 +111,7 @@ export default function StudentQuiz({ quizId }) {
         return;
       }
       setResult(data);
+      setShowScoreView(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError("Unable to submit your answers. Please try again.");
@@ -82,6 +126,8 @@ export default function StudentQuiz({ quizId }) {
       resultMap[r.question_id] = r;
     });
   }
+
+  const canRetake = Boolean(result && settings.allowRetake);
 
   if (loading) {
     return (
@@ -110,20 +156,62 @@ export default function StudentQuiz({ quizId }) {
           <h1 style={{ margin: "0 0 10px", fontSize: "1.55rem", fontWeight: 700, color: "#111111" }}>
             {note?.title || "Quiz"}
           </h1>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", fontSize: "0.9rem", color: "#444444" }}>
-            <span>Total points</span>
-            <span style={{ background: "#1f1f1f", color: "#ffffff", padding: "3px 10px", borderRadius: "6px", fontWeight: 700 }}>
-              {result ? `${result.score}/${result.total}` : `${questions.length} pts`}
-            </span>
-            {result && (
-              <span style={{ fontWeight: 600, color: "#111111" }}>
-                ({result.percentage}%)
+          {(!result || showScoreView) && (
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", fontSize: "0.9rem", color: "#444444" }}>
+              <span>Total points</span>
+              <span style={{ background: "#1f1f1f", color: "#ffffff", padding: "3px 10px", borderRadius: "6px", fontWeight: 700 }}>
+                {result ? `${result.score}/${result.total}` : `${questions.length} pts`}
               </span>
-            )}
-          </div>
+              {result && (
+                <span style={{ fontWeight: 600, color: "#111111" }}>
+                  ({result.percentage}%)
+                </span>
+              )}
+            </div>
+          )}
           {result && (
-            <div style={{ marginTop: "10px", fontSize: "0.86rem", color: "#333333" }}>
-              Your response has been recorded and sent to your staff.
+            <div style={{ marginTop: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={{ fontSize: "0.9rem", color: "#333333" }}>
+                Your response has been recorded and sent to your staff.
+              </div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {!showScoreView && (
+                  <button
+                    type="button"
+                    onClick={() => setShowScoreView(true)}
+                    style={{
+                      background: "#1f1f1f",
+                      color: "#ffffff",
+                      border: 0,
+                      borderRadius: "8px",
+                      padding: "10px 22px",
+                      fontSize: "0.9rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Show Score
+                  </button>
+                )}
+                {canRetake && showScoreView && (
+                  <button
+                    type="button"
+                    onClick={handleRetake}
+                    style={{
+                      background: "#efefef",
+                      color: "#111111",
+                      border: "1px solid #cfcfcf",
+                      borderRadius: "8px",
+                      padding: "10px 20px",
+                      fontSize: "0.9rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Retake Quiz
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -133,6 +221,9 @@ export default function StudentQuiz({ quizId }) {
             {error}
           </div>
         )}
+
+        {(!result || showScoreView) && (
+        <>
 
         {/* Student Name Card */}
         <div style={{ background: "#ffffff", borderRadius: "12px", padding: "18px 22px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>
@@ -187,6 +278,7 @@ export default function StudentQuiz({ quizId }) {
         {/* Question Cards */}
         {questions.map((q, idx) => {
           const r = resultMap[q.id];
+          const reveal = Boolean(r && showScoreView && settings.showAnswersAfter);
           const isCorrect = r ? r.is_correct : null;
           return (
             <div
@@ -196,28 +288,29 @@ export default function StudentQuiz({ quizId }) {
                 borderRadius: "12px",
                 padding: "18px 22px",
                 boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-                borderLeft: r ? `5px solid ${isCorrect ? "#1f5a46" : "#a8382b"}` : "5px solid transparent",
+                borderLeft: reveal ? `5px solid ${isCorrect ? "#1f5a46" : "#a8382b"}` : "5px solid transparent",
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px", marginBottom: "12px" }}>
-                <div style={{ fontSize: "0.98rem", fontWeight: 600, lineHeight: 1.4, color: r ? (isCorrect ? "#1f5a46" : "#a8382b") : "#111111" }}>
-                  {r && (isCorrect ? "✓ " : "✗ ")}
+                <div style={{ fontSize: "0.98rem", fontWeight: 600, lineHeight: 1.4, color: reveal ? (isCorrect ? "#1f5a46" : "#a8382b") : "#111111" }}>
+                  {reveal && (isCorrect ? "✓ " : "✗ ")}
                   {idx + 1}. {q.question}
                 </div>
                 <span style={{ fontSize: "0.8rem", color: "#555555", whiteSpace: "nowrap" }}>
-                  {r ? (isCorrect ? "1/1" : "0/1") : "*1 pt"}
+                  {reveal ? (isCorrect ? "1/1" : "0/1") : "*1 pt"}
                 </span>
               </div>
 
-              {q.options && q.options.length > 0 ? (
+              {q.displayOptions && q.displayOptions.length > 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  {q.options.map((opt, optIdx) => {
-                    const selected = answers[q.id]?.selected_index === optIdx;
-                    const isRightOpt = r && optIdx === q.correct_index;
-                    const isWrongSelected = r && selected && optIdx !== q.correct_index;
+                  {q.displayOptions.map((optObj, displayIdx) => {
+                    const origIdx = optObj.origIdx;
+                    const selected = answers[q.id]?.selected_index === origIdx;
+                    const isRightOpt = reveal && origIdx === q.correct_index;
+                    const isWrongSelected = reveal && selected && origIdx !== q.correct_index;
                     return (
                       <label
-                        key={optIdx}
+                        key={origIdx}
                         style={{
                           display: "flex",
                           alignItems: "center",
@@ -239,12 +332,12 @@ export default function StudentQuiz({ quizId }) {
                           onChange={() =>
                             setAnswers((prev) => ({
                               ...prev,
-                              [q.id]: { selected_index: optIdx, selected_text: opt },
+                              [q.id]: { selected_index: origIdx, selected_text: optObj.text },
                             }))
                           }
                         />
                         <span style={{ flex: 1 }}>
-                          {LABELS[optIdx] || optIdx + 1}) {opt}
+                          {LABELS[displayIdx] || displayIdx + 1}) {optObj.text}
                         </span>
                         {isRightOpt && <span style={{ color: "#1f5a46", fontWeight: 700 }}>✓</span>}
                       </label>
@@ -276,7 +369,7 @@ export default function StudentQuiz({ quizId }) {
                 />
               )}
 
-              {r && !isCorrect && (q.answer_text || (q.options && q.options[q.correct_index])) && (
+              {reveal && !isCorrect && (q.answer_text || (q.options && q.options[q.correct_index])) && (
                 <div style={{ marginTop: "10px", fontSize: "0.85rem", color: "#1f5a46", fontWeight: 600 }}>
                   Correct answer: {q.answer_text || q.options[q.correct_index]}
                 </div>
@@ -318,6 +411,8 @@ export default function StudentQuiz({ quizId }) {
               Clear form
             </button>
           </div>
+        )}
+        </>
         )}
       </form>
     </div>

@@ -48,20 +48,20 @@ function PerformanceAreaChart({ data }) {
   const points =
     data && data.length >= 2
       ? data.map((d, i) => ({
-          label: d.label,
-          value: d.percentage,
-          x: (i / (data.length - 1)) * 460 + 40,
-          y: 140 - (d.percentage / 100) * 115,
-        }))
+        label: d.label,
+        value: d.percentage,
+        x: (i / (data.length - 1)) * 460 + 40,
+        y: 140 - (d.percentage / 100) * 115,
+      }))
       : [
-          { label: "Mon", value: 60, x: 40, y: 71 },
-          { label: "Tue", value: 72, x: 116, y: 57 },
-          { label: "Wed", value: 88, x: 193, y: 39 },
-          { label: "Thu", value: 68, x: 270, y: 62 },
-          { label: "Fri", value: 65, x: 346, y: 65 },
-          { label: "Sat", value: 78, x: 423, y: 50 },
-          { label: "Sun", value: 94, x: 500, y: 32 },
-        ];
+        { label: "Mon", value: 60, x: 40, y: 71 },
+        { label: "Tue", value: 72, x: 116, y: 57 },
+        { label: "Wed", value: 88, x: 193, y: 39 },
+        { label: "Thu", value: 68, x: 270, y: 62 },
+        { label: "Fri", value: 65, x: 346, y: 65 },
+        { label: "Sat", value: 78, x: 423, y: 50 },
+        { label: "Sun", value: 94, x: 500, y: 32 },
+      ];
 
   const linePath = points
     .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`)
@@ -162,34 +162,34 @@ export default function App() {
       return saved
         ? JSON.parse(saved)
         : {
-            staffId: "STF-001",
-            phone: "",
-            department: "",
-            designation: "Assistant Professor",
-            defaultDuration: 10,
-            defaultQuestions: 5,
-            defaultDifficulty: "Medium",
-            enableTimer: true,
-            allowRetake: true,
-            shuffleQuestions: false,
-            shuffleOptions: false,
-            showAnswersAfter: true,
-            passPercentage: 50,
-            allowMultipleAttempts: true,
-            resultsVisibility: "Immediate",
-            exportFormat: "PDF",
-            retentionPeriod: "1 Year",
-            notifySubmission: true,
-            notifyCompletion: true,
-            notifyNewAttempt: true,
-            notifyWeeklySummary: false,
-            notifyEmail: true,
-            notifyInApp: true,
-            themeMode: "Dark",
-            fontSize: "Medium",
-            language: "English",
-            sidebarStyle: "Expanded",
-          };
+          staffId: "STF-001",
+          phone: "",
+          department: "",
+          designation: "Assistant Professor",
+          defaultDuration: 10,
+          defaultQuestions: 5,
+          defaultDifficulty: "Medium",
+          enableTimer: true,
+          allowRetake: true,
+          shuffleQuestions: false,
+          shuffleOptions: false,
+          showAnswersAfter: true,
+          passPercentage: 50,
+          allowMultipleAttempts: true,
+          resultsVisibility: "Immediate",
+          exportFormat: "PDF",
+          retentionPeriod: "1 Year",
+          notifySubmission: true,
+          notifyCompletion: true,
+          notifyNewAttempt: true,
+          notifyWeeklySummary: false,
+          notifyEmail: true,
+          notifyInApp: true,
+          themeMode: "Dark",
+          fontSize: "Medium",
+          language: "English",
+          sidebarStyle: "Expanded",
+        };
     } catch {
       return {};
     }
@@ -222,13 +222,14 @@ export default function App() {
   const [feedbackCount, setFeedbackCount] = useState(5);
   const [customNoteId, setCustomNoteId] = useState("");
   const [newQuizTitle, setNewQuizTitle] = useState("");
+  const [newQuizClassId, setNewQuizClassId] = useState("");
   const [directFiles, setDirectFiles] = useState([]);
   const [directSyllabusText, setDirectSyllabusText] = useState("");
   const [quizInputMode, setQuizInputMode] = useState("file"); // file | text
   const [quizPrompt, setQuizPrompt] = useState("");
   const [questionCount, setQuestionCount] = useState(5);
   const [difficulty, setDifficulty] = useState("Medium");
-  const [selectedQtypes, setSelectedQtypes] = useState(["mcq", "true_false", "fill_blank"]);
+  const [selectedQtypes, setSelectedQtypes] = useState(["mcq"]);
   const [timeLimitMin, setTimeLimitMin] = useState(5);
   const [editorSavedMsg, setEditorSavedMsg] = useState("");
   const [syllabusAnalysis, setSyllabusAnalysis] = useState(null);
@@ -520,6 +521,15 @@ export default function App() {
           difficulty,
           qtypes: selectedQtypes,
           prompt: quizPrompt.trim(),
+          settings: {
+            enableTimer: Boolean(appPrefs.enableTimer),
+            timeLimitMin: Number(timeLimitMin) || 0,
+            allowRetake: Boolean(appPrefs.allowRetake),
+            shuffleQuestions: Boolean(appPrefs.shuffleQuestions),
+            shuffleOptions: Boolean(appPrefs.shuffleOptions),
+            showAnswersAfter: Boolean(appPrefs.showAnswersAfter),
+            passPercentage: Number(appPrefs.passPercentage) || 50,
+          },
         }),
       });
       const data = await res.json();
@@ -527,6 +537,15 @@ export default function App() {
       setActiveNote(data.note);
       setQuestions(data.questions || []);
       setSyllabusAnalysis(data.analysis || null);
+      if (newQuizClassId) {
+        const updatedClasses = classesList.map((c) => {
+          if (c.id !== newQuizClassId) return c;
+          if (c.quizzes.some((q) => String(q.note_id) === String(data.note.id))) return c;
+          return { ...c, quizzes: [...c.quizzes, { note_id: data.note.id, title: data.note.title }] };
+        });
+        saveClasses(updatedClasses);
+        setNewQuizClassId("");
+      }
       setAnswers({});
       setCurrentIdx(0);
       setElapsedSec(0);
@@ -636,9 +655,13 @@ export default function App() {
   }
 
   function toggleQtype(id) {
-    setSelectedQtypes((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setSelectedQtypes((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length === 1) return prev; // Keep at least one active
+        return prev.filter((x) => x !== id);
+      }
+      return [...prev, id];
+    });
   }
 
   function handleLogout() {
@@ -844,8 +867,8 @@ export default function App() {
               {authMode === "login"
                 ? "Login to Continue"
                 : authMode === "register"
-                ? "Create Account"
-                : "Reset Password"}
+                  ? "Create Account"
+                  : "Reset Password"}
               <ArrowRightIcon />
             </button>
             {authMode === "login" && (
@@ -944,130 +967,12 @@ export default function App() {
           </div>
           <div className="topbar-icons">
             <div style={{ position: "relative" }}>
-              {(() => {
-                const completedAlerts = [];
-                classesList.forEach((cls) => {
-                  const strength = Number(cls.studentCount) || 0;
-                  if (strength <= 0) return;
-                  cls.quizzes.forEach((qz) => {
-                    const hist = quizHistory.find((h) => String(h.note_id) === String(qz.note_id));
-                    const attended = hist ? Number(hist.attendee_count) || 0 : 0;
-                    if (attended >= strength) {
-                      completedAlerts.push({
-                        key: `${cls.id}-${qz.note_id}`,
-                        title: `All students attended: ${qz.title}`,
-                        meta: `${cls.name} (${attended}/${strength} completed)`,
-                      });
-                    }
-                  });
-                });
-                return (
-                  <>
-                    <button
-                      type="button"
-                      className="top-icon-btn"
-                      aria-label="Notifications"
-                      style={{ position: "relative" }}
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        setPreviewTemplate(null);
-                        setNotifMenuOpen((o) => !o);
-                      }}
-                    >
-                      <BellIcon />
-                      {completedAlerts.length > 0 && (
-                        <span
-                          style={{
-                            position: "absolute",
-                            top: "6px",
-                            right: "6px",
-                            width: "9px",
-                            height: "9px",
-                            borderRadius: "50%",
-                            background: "#ffffff",
-                            border: "1px solid #1f1f1f",
-                          }}
-                        />
-                      )}
-                    </button>
-                    {notifMenuOpen && (
-                      <div
-                        style={{
-                          position: "fixed",
-                          right: "24px",
-                          top: "72px",
-                          width: "310px",
-                          background: "#1f1f1f",
-                          border: "1px solid #444444",
-                          borderRadius: "14px",
-                          padding: "12px",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "10px",
-                          zIndex: 80,
-                          boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
-                        }}
-                      >
-                        <strong style={{ fontSize: "0.9rem" }}>Notifications</strong>
-
-                        {completedAlerts.length > 0 && (
-                          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                            {completedAlerts.map((alert) => (
-                              <div
-                                key={alert.key}
-                                style={{
-                                  background: "#efefef",
-                                  color: "#161616",
-                                  padding: "9px 11px",
-                                  borderRadius: "10px",
-                                  fontSize: "0.82rem",
-                                }}
-                              >
-                                <div style={{ fontWeight: 700 }}>{alert.title}</div>
-                                <div style={{ fontSize: "0.73rem", opacity: 0.8 }}>{alert.meta}</div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {dashboard.recent_activity.length === 0 && completedAlerts.length === 0 ? (
-                          <div className="muted" style={{ fontSize: "0.82rem", padding: "6px 0" }}>
-                            No new notifications yet.
-                          </div>
-                        ) : (
-                          <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "220px", overflowY: "auto" }}>
-                            {dashboard.recent_activity.slice(0, 5).map((item, idx) => (
-                              <div
-                                key={idx}
-                                style={{
-                                  background: "#2a2a2a",
-                                  padding: "8px 10px",
-                                  borderRadius: "10px",
-                                  fontSize: "0.82rem",
-                                }}
-                              >
-                                <div style={{ fontWeight: 600 }}>{item.title}</div>
-                                <div className="muted" style={{ fontSize: "0.73rem" }}>
-                                  {item.meta} • {(item.date || "").slice(5, 10)}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-            <div style={{ position: "relative" }}>
               <button
                 type="button"
                 className="top-icon-btn profile-dot"
                 aria-label="Account"
                 style={{ overflow: "hidden", padding: 0 }}
                 onClick={() => {
-                  setNotifMenuOpen(false);
                   setPreviewTemplate(null);
                   setProfileMenuOpen((o) => !o);
                 }}
@@ -1570,8 +1475,8 @@ export default function App() {
                 {genMode === ""
                   ? "What would you like to create?"
                   : genMode === "quiz"
-                  ? "Generate Educational Quiz"
-                  : "Create Feedback Form"}
+                    ? "Generate Educational Quiz"
+                    : "Create Feedback Form"}
               </h1>
               {genMode !== "" && (
                 <button
@@ -1753,273 +1658,290 @@ export default function App() {
 
                 <div className="muted" style={{ fontSize: "0.85rem" }}>Or choose a ready-made template:</div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
-                {[
-                  {
-                    title: "Course / Subject Feedback",
-                    desc: "Collect feedback on syllabus coverage, teaching clarity, and pace.",
-                    questions: [
-                      { question: "How clearly were the concepts explained?", options: ["Excellent", "Good", "Average", "Needs Improvement"] },
-                      { question: "Was the pace of the course comfortable?", options: ["Perfect", "Slightly Fast", "Slightly Slow", "Too Fast"] },
-                      { question: "Overall satisfaction with the subject?", options: ["Very Satisfied", "Satisfied", "Neutral", "Dissatisfied"] },
-                    ],
-                  },
-                  {
-                    title: "Event / Workshop Feedback",
-                    desc: "Gather ratings on organization, speaker quality, and usefulness.",
-                    questions: [
-                      { question: "How would you rate the overall event?", options: ["5 - Excellent", "4 - Good", "3 - Average", "2 - Poor"] },
-                      { question: "How useful was the session content?", options: ["Very Useful", "Useful", "Somewhat Useful", "Not Useful"] },
-                      { question: "Would you recommend future workshops?", options: ["Definitely", "Probably", "Maybe", "No"] },
-                    ],
-                  },
-                  {
-                    title: "Faculty / Staff Feedback",
-                    desc: "Evaluate communication, doubt clearing, and student engagement.",
-                    questions: [
-                      { question: "How well does the faculty clear student doubts?", options: ["Always", "Most of the time", "Sometimes", "Rarely"] },
-                      { question: "Rate the faculty's subject knowledge:", options: ["Excellent", "Good", "Average", "Fair"] },
-                      { question: "How engaging are the classroom sessions?", options: ["Very Engaging", "Engaging", "Neutral", "Needs Improvement"] },
-                    ],
-                  },
-                  {
-                    title: "Lab / Practical Feedback",
-                    desc: "Check lab equipment, guidance quality, and time adequacy.",
-                    questions: [
-                      { question: "Were lab systems and tools working properly?", options: ["Yes, All", "Most of them", "Some issues", "Many issues"] },
-                      { question: "Was enough guidance given during practicals?", options: ["Yes, Completely", "Mostly", "Somewhat", "No"] },
-                      { question: "Was the lab duration sufficient to finish tasks?", options: ["Yes", "Almost", "Needed more time", "No"] },
-                    ],
-                  },
-                ].map((tpl) => (
-                  <div
-                    key={tpl.title}
-                    style={{
-                      background: "#262626",
-                      border: "1px solid #3f3f3f",
-                      borderRadius: "14px",
-                      padding: "16px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "10px",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <div>
-                      <strong style={{ fontSize: "1rem" }}>{tpl.title}</strong>
-                      <p className="muted" style={{ margin: "6px 0 0" }}>{tpl.desc}</p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
+                  {[
+                    {
+                      title: "Course / Subject Feedback",
+                      desc: "Collect feedback on syllabus coverage, teaching clarity, and pace.",
+                      questions: [
+                        { question: "How clearly were the concepts explained?", options: ["Excellent", "Good", "Average", "Needs Improvement"] },
+                        { question: "Was the pace of the course comfortable?", options: ["Perfect", "Slightly Fast", "Slightly Slow", "Too Fast"] },
+                        { question: "Overall satisfaction with the subject?", options: ["Very Satisfied", "Satisfied", "Neutral", "Dissatisfied"] },
+                      ],
+                    },
+                    {
+                      title: "Event / Workshop Feedback",
+                      desc: "Gather ratings on organization, speaker quality, and usefulness.",
+                      questions: [
+                        { question: "How would you rate the overall event?", options: ["5 - Excellent", "4 - Good", "3 - Average", "2 - Poor"] },
+                        { question: "How useful was the session content?", options: ["Very Useful", "Useful", "Somewhat Useful", "Not Useful"] },
+                        { question: "Would you recommend future workshops?", options: ["Definitely", "Probably", "Maybe", "No"] },
+                      ],
+                    },
+                    {
+                      title: "Faculty / Staff Feedback",
+                      desc: "Evaluate communication, doubt clearing, and student engagement.",
+                      questions: [
+                        { question: "How well does the faculty clear student doubts?", options: ["Always", "Most of the time", "Sometimes", "Rarely"] },
+                        { question: "Rate the faculty's subject knowledge:", options: ["Excellent", "Good", "Average", "Fair"] },
+                        { question: "How engaging are the classroom sessions?", options: ["Very Engaging", "Engaging", "Neutral", "Needs Improvement"] },
+                      ],
+                    },
+                    {
+                      title: "Lab / Practical Feedback",
+                      desc: "Check lab equipment, guidance quality, and time adequacy.",
+                      questions: [
+                        { question: "Were lab systems and tools working properly?", options: ["Yes, All", "Most of them", "Some issues", "Many issues"] },
+                        { question: "Was enough guidance given during practicals?", options: ["Yes, Completely", "Mostly", "Somewhat", "No"] },
+                        { question: "Was the lab duration sufficient to finish tasks?", options: ["Yes", "Almost", "Needed more time", "No"] },
+                      ],
+                    },
+                  ].map((tpl) => (
+                    <div
+                      key={tpl.title}
+                      style={{
+                        background: "#262626",
+                        border: "1px solid #3f3f3f",
+                        borderRadius: "14px",
+                        padding: "16px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "10px",
+                        justifyContent: "space-between",
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: "1rem" }}>{tpl.title}</strong>
+                        <p className="muted" style={{ margin: "6px 0 0" }}>{tpl.desc}</p>
+                      </div>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          className="view-pill"
+                          style={{ minHeight: "38px", flex: 1 }}
+                          onClick={() => setPreviewTemplate(tpl)}
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          className="pill-cta"
+                          style={{ minHeight: "38px", flex: 1, justifyContent: "center" }}
+                          onClick={() => {
+                            setActiveNote({ id: `tpl-${Date.now()}`, title: tpl.title });
+                            setQuestions(
+                              tpl.questions.map((q, idx) => ({
+                                id: Date.now() + idx,
+                                qtype: "mcq",
+                                difficulty: "Easy",
+                                question: q.question,
+                                options: q.options,
+                                correct_index: 0,
+                                explanation: "",
+                                topic: "Feedback",
+                                source_line: "",
+                              }))
+                            );
+                            setEditorSavedMsg(`Loaded "${tpl.title}" template. Edit any question as needed.`);
+                            setPage("editor");
+                          }}
+                        >
+                          Use Template
+                        </button>
+                      </div>
                     </div>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button
-                        type="button"
-                        className="view-pill"
-                        style={{ minHeight: "38px", flex: 1 }}
-                        onClick={() => setPreviewTemplate(tpl)}
-                      >
-                        Preview
-                      </button>
-                      <button
-                        type="button"
-                        className="pill-cta"
-                        style={{ minHeight: "38px", flex: 1, justifyContent: "center" }}
-                        onClick={() => {
-                          setActiveNote({ id: `tpl-${Date.now()}`, title: tpl.title });
-                          setQuestions(
-                            tpl.questions.map((q, idx) => ({
-                              id: Date.now() + idx,
-                              qtype: "mcq",
-                              difficulty: "Easy",
-                              question: q.question,
-                              options: q.options,
-                              correct_index: 0,
-                              explanation: "",
-                              topic: "Feedback",
-                              source_line: "",
-                            }))
-                          );
-                          setEditorSavedMsg(`Loaded "${tpl.title}" template. Edit any question as needed.`);
-                          setPage("editor");
-                        }}
-                      >
-                        Use Template
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
               </div>
             )}
             {genMode === "quiz" && (
-            <>
-            {statusMsg && <div className="alert" style={{ marginBottom: "12px" }}>{statusMsg}</div>}
-            <form onSubmit={handleCustomGenerate} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button
-                  type="button"
-                  className={quizInputMode === "file" ? "pill-cta" : "view-pill"}
-                  style={{ minHeight: "38px" }}
-                  onClick={() => {
-                    setQuizInputMode("file");
-                    setDirectSyllabusText("");
-                  }}
-                >
-                  Upload File (PDF / DOCX / TXT)
-                </button>
-                <button
-                  type="button"
-                  className={quizInputMode === "text" ? "pill-cta" : "view-pill"}
-                  style={{ minHeight: "38px" }}
-                  onClick={() => {
-                    setQuizInputMode("text");
-                    setDirectFiles([]);
-                  }}
-                >
-                  Paste Syllabus / Notes Text
-                </button>
-              </div>
-
-              {quizInputMode === "file" ? (
-                <div className="field" style={{ background: "#262626", padding: "14px", borderRadius: "12px", border: "1px dashed #555555" }}>
-                  <label>Upload PDF / DOCX / TXT directly (auto-analyzed)</label>
-                  <input
-                    className="input"
-                    type="file"
-                    multiple
-                    accept=".pdf,.docx,.txt,.md"
-                    onChange={(e) => setDirectFiles(Array.from(e.target.files || []))}
-                  />
-                  {directFiles.length > 0 && (
-                    <span className="muted">
-                      Ready to analyze: {directFiles.map((f) => f.name).join(", ")}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <div className="field" style={{ background: "#262626", padding: "14px", borderRadius: "12px" }}>
-                  <label>Paste Syllabus / Notes Text</label>
-                  <textarea
-                    className="textarea"
-                    style={{ minHeight: "120px" }}
-                    placeholder="Paste your syllabus, unit topics, or lecture notes here..."
-                    value={directSyllabusText}
-                    onChange={(e) => setDirectSyllabusText(e.target.value)}
-                  />
-                </div>
-              )}
-
-              <div className="field" style={{ background: "#262626", padding: "14px", borderRadius: "12px" }}>
-                <label>Prompt / Instructions (Optional)</label>
-                <textarea
-                  className="textarea"
-                  style={{ minHeight: "90px" }}
-                  placeholder="e.g. Focus on definitions and important concepts from Unit 2, create tricky conceptual questions..."
-                  value={quizPrompt}
-                  onChange={(e) => setQuizPrompt(e.target.value)}
-                />
-                <span className="muted" style={{ fontSize: "0.78rem" }}>
-                  Write specific instructions or topics to prioritize while deeply analyzing your uploaded files.
-                </span>
-              </div>
-
-              <div className="field">
-                <label>Quiz Name</label>
-                <input
-                  className="input"
-                  type="text"
-                  placeholder="e.g. DBMS Unit 1 Quiz"
-                  value={newQuizTitle}
-                  onChange={(e) => setNewQuizTitle(e.target.value)}
-                />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
-                <div className="field">
-                  <label>Difficulty</label>
-                  <select className="select" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-                    <option>Easy</option>
-                    <option>Medium</option>
-                    <option>Hard</option>
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Questions</label>
-                  <select className="select" value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value))}>
-                    <option value={5}>5</option>
-                    <option value={8}>8</option>
-                    <option value={10}>10</option>
-                    <option value={15}>15</option>
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Time Limit</label>
-                  <select className="select" value={timeLimitMin} onChange={(e) => setTimeLimitMin(Number(e.target.value))}>
-                    <option value={0}>No Limit</option>
-                    <option value={5}>5 Minutes</option>
-                    <option value={10}>10 Minutes</option>
-                    <option value={15}>15 Minutes</option>
-                  </select>
-                </div>
-              </div>
-              <div className="field">
-                <label>Question Types</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                  {QTYPE_OPTIONS.map((t) => (
+              <>
+                {statusMsg && <div className="alert" style={{ marginBottom: "12px" }}>{statusMsg}</div>}
+                <form onSubmit={handleCustomGenerate} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  <div style={{ display: "flex", gap: "8px" }}>
                     <button
-                      key={t.id}
                       type="button"
-                      className={selectedQtypes.includes(t.id) ? "pill-cta" : "view-pill"}
+                      className={quizInputMode === "file" ? "pill-cta" : "view-pill"}
                       style={{ minHeight: "38px" }}
-                      onClick={() => toggleQtype(t.id)}
+                      onClick={() => {
+                        setQuizInputMode("file");
+                        setDirectSyllabusText("");
+                      }}
                     >
-                      {t.label}
+                      Upload File (PDF / DOCX / TXT)
                     </button>
-                  ))}
-                </div>
-              </div>
+                    <button
+                      type="button"
+                      className={quizInputMode === "text" ? "pill-cta" : "view-pill"}
+                      style={{ minHeight: "38px" }}
+                      onClick={() => {
+                        setQuizInputMode("text");
+                        setDirectFiles([]);
+                      }}
+                    >
+                      Paste Syllabus / Notes Text
+                    </button>
+                  </div>
 
-              <div style={{ background: "#262626", padding: "16px", borderRadius: "12px", display: "flex", flexDirection: "column", gap: "12px" }}>
-                <strong>Quiz Settings</strong>
-                <div className="field" style={{ maxWidth: "220px" }}>
-                  <label>Pass Percentage (%)</label>
-                  <input
-                    className="input"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={appPrefs.passPercentage ?? 50}
-                    onChange={(e) => setAppPrefs({ ...appPrefs, passPercentage: Number(e.target.value) })}
-                  />
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-                  {[
-                    ["enableTimer", "Enable Timer"],
-                    ["allowRetake", "Allow Quiz Retake"],
-                    ["shuffleQuestions", "Shuffle Questions"],
-                    ["shuffleOptions", "Shuffle Answer Options"],
-                    ["showAnswersAfter", "Show Correct Answers After Submission"],
-                  ].map(([key, label]) => (
-                    <label key={key} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.88rem", color: "#d4d4d4" }}>
+                  {quizInputMode === "file" ? (
+                    <div className="field" style={{ background: "#262626", padding: "14px", borderRadius: "12px", border: "1px dashed #555555" }}>
+                      <label>Upload PDF / DOCX / TXT directly (auto-analyzed)</label>
                       <input
-                        type="checkbox"
-                        checked={Boolean(appPrefs[key])}
-                        onChange={(e) => {
-                          const next = { ...appPrefs, [key]: e.target.checked };
-                          setAppPrefs(next);
-                          localStorage.setItem("n2q_prefs", JSON.stringify(next));
-                        }}
+                        className="input"
+                        type="file"
+                        multiple
+                        accept=".pdf,.docx,.txt,.md"
+                        onChange={(e) => setDirectFiles(Array.from(e.target.files || []))}
                       />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-              </div>
+                      {directFiles.length > 0 && (
+                        <span className="muted">
+                          Ready to analyze: {directFiles.map((f) => f.name).join(", ")}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="field" style={{ background: "#262626", padding: "14px", borderRadius: "12px" }}>
+                      <label>Paste Syllabus / Notes Text</label>
+                      <textarea
+                        className="textarea"
+                        style={{ minHeight: "120px" }}
+                        placeholder="Paste your syllabus, unit topics, or lecture notes here..."
+                        value={directSyllabusText}
+                        onChange={(e) => setDirectSyllabusText(e.target.value)}
+                      />
+                    </div>
+                  )}
 
-              <div>
-                <button type="submit" className="pill-cta" disabled={loading || (!directFiles.length && !directSyllabusText.trim() && !customNoteId)}>
-                  {loading ? "Analyzing & Creating Quiz..." : "Analyze & Create Editable Quiz"} <ArrowRightIcon />
-                </button>
-              </div>
-            </form>
-            </>
+                  <div className="field" style={{ background: "#262626", padding: "14px", borderRadius: "12px" }}>
+                    <label>Prompt / Instructions (Optional)</label>
+                    <textarea
+                      className="textarea"
+                      style={{ minHeight: "90px" }}
+                      placeholder="e.g. Focus on definitions and important concepts from Unit 2, create tricky conceptual questions..."
+                      value={quizPrompt}
+                      onChange={(e) => setQuizPrompt(e.target.value)}
+                    />
+                    <span className="muted" style={{ fontSize: "0.78rem" }}>
+                      Write specific instructions or topics to prioritize while deeply analyzing your uploaded files.
+                    </span>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                    <div className="field">
+                      <label>Quiz Name</label>
+                      <input
+                        className="input"
+                        type="text"
+                        placeholder="e.g. DBMS Unit 1 Quiz"
+                        value={newQuizTitle}
+                        onChange={(e) => setNewQuizTitle(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label>Assign to Class (Optional)</label>
+                      <select
+                        className="select"
+                        value={newQuizClassId}
+                        onChange={(e) => setNewQuizClassId(e.target.value)}
+                      >
+                        <option value="">-- Don't assign now --</option>
+                        {classesList.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} {c.dept ? `(${c.dept})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
+                    <div className="field">
+                      <label>Difficulty</label>
+                      <select className="select" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+                        <option>Easy</option>
+                        <option>Medium</option>
+                        <option>Hard</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label>Questions</label>
+                      <select className="select" value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value))}>
+                        <option value={5}>5</option>
+                        <option value={8}>8</option>
+                        <option value={10}>10</option>
+                        <option value={15}>15</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label>Time Limit</label>
+                      <select className="select" value={timeLimitMin} onChange={(e) => setTimeLimitMin(Number(e.target.value))}>
+                        <option value={0}>No Limit</option>
+                        <option value={5}>5 Minutes</option>
+                        <option value={10}>10 Minutes</option>
+                        <option value={15}>15 Minutes</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label>Question Types</label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                      {QTYPE_OPTIONS.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          className={selectedQtypes.includes(t.id) ? "pill-cta" : "view-pill"}
+                          style={{ minHeight: "38px" }}
+                          onClick={() => toggleQtype(t.id)}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={{ background: "#262626", padding: "16px", borderRadius: "12px", display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <strong>Quiz Settings</strong>
+                    <div className="field" style={{ maxWidth: "220px" }}>
+                      <label>Pass Percentage (%)</label>
+                      <input
+                        className="input"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={appPrefs.passPercentage ?? 50}
+                        onChange={(e) => setAppPrefs({ ...appPrefs, passPercentage: Number(e.target.value) })}
+                      />
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                      {[
+                        ["enableTimer", "Enable Timer"],
+                        ["allowRetake", "Allow Quiz Retake"],
+                        ["shuffleQuestions", "Shuffle Questions"],
+                        ["shuffleOptions", "Shuffle Answer Options"],
+                        ["showAnswersAfter", "Show Correct Answers After Submission"],
+                      ].map(([key, label]) => (
+                        <label key={key} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.88rem", color: "#d4d4d4" }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(appPrefs[key])}
+                            onChange={(e) => {
+                              const next = { ...appPrefs, [key]: e.target.checked };
+                              setAppPrefs(next);
+                              localStorage.setItem("n2q_prefs", JSON.stringify(next));
+                            }}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <button type="submit" className="pill-cta" disabled={loading || (!directFiles.length && !directSyllabusText.trim() && !customNoteId)}>
+                      {loading ? "Analyzing & Creating Quiz..." : "Analyze & Create Editable Quiz"} <ArrowRightIcon />
+                    </button>
+                  </div>
+                </form>
+              </>
             )}
             {previewTemplate && (
               <div
@@ -2698,100 +2620,100 @@ export default function App() {
             ? studentResults.filter((r) => String(r.note_id) === String(resultFilterNoteId))
             : studentResults;
           return (
-          <section className="panel" style={{ flex: 1 }}>
-            <div className="panel-head">
-              <div>
-                <h1 style={{ margin: 0, fontSize: "1.4rem" }}>
-                  {resultFilterTitle ? `Results: ${resultFilterTitle}` : "Student Results"}
-                </h1>
-                <div className="muted">All submissions from students who filled out your quizzes.</div>
-              </div>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                <select
-                  className="filter-select"
-                  value={resultFilterNoteId ? String(resultFilterNoteId) : "all"}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === "all") {
-                      setResultFilterNoteId(null);
-                      setResultFilterTitle("");
-                    } else {
-                      const q = quizHistory.find((h) => String(h.note_id) === val);
-                      setResultFilterNoteId(val);
-                      setResultFilterTitle(q ? q.title : "");
-                    }
-                  }}
-                >
-                  <option value="all">All Quizzes</option>
-                  {quizHistory.map((q) => (
-                    <option key={q.note_id} value={String(q.note_id)}>
-                      {q.title} ({q.attendee_count} submitted)
-                    </option>
-                  ))}
-                </select>
-                {resultFilterNoteId && (
-                  <button
-                    type="button"
-                    className="view-pill"
-                    onClick={() => {
-                      setResultFilterNoteId(null);
-                      setResultFilterTitle("");
+            <section className="panel" style={{ flex: 1 }}>
+              <div className="panel-head">
+                <div>
+                  <h1 style={{ margin: 0, fontSize: "1.4rem" }}>
+                    {resultFilterTitle ? `Results: ${resultFilterTitle}` : "Student Results"}
+                  </h1>
+                  <div className="muted">All submissions from students who filled out your quizzes.</div>
+                </div>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                  <select
+                    className="filter-select"
+                    value={resultFilterNoteId ? String(resultFilterNoteId) : "all"}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "all") {
+                        setResultFilterNoteId(null);
+                        setResultFilterTitle("");
+                      } else {
+                        const q = quizHistory.find((h) => String(h.note_id) === val);
+                        setResultFilterNoteId(val);
+                        setResultFilterTitle(q ? q.title : "");
+                      }
                     }}
                   >
-                    Show All Results
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="pill-cta"
-                  onClick={() => refreshStaffResults()}
-                >
-                  Refresh Results
-                </button>
-              </div>
-            </div>
-            {displayedResults.length === 0 ? (
-              <p className="muted">No student submissions yet for this quiz.</p>
-            ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Student Name</th>
-                      <th>Roll No / Email</th>
-                      <th>Quiz Title</th>
-                      <th>Score</th>
-                      <th>Time</th>
-                      <th>Date</th>
-                      <th>Report</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {displayedResults.map((r) => (
-                      <tr key={r.attempt_id}>
-                        <td><strong>{r.student_name}</strong></td>
-                        <td className="muted">{r.student_roll || "-"}</td>
-                        <td>{r.quiz_title}</td>
-                        <td>{r.score}/{r.total} ({r.percentage}%)</td>
-                        <td className="muted">{formatSeconds(r.time_taken_seconds || 0)}</td>
-                        <td className="muted">{(r.date || "").slice(0, 10)}</td>
-                        <td>
-                          <a
-                            className="view-pill"
-                            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
-                            href={`/api/attempts/${r.attempt_id}/download`}
-                            download
-                          >
-                            Download
-                          </a>
-                        </td>
-                      </tr>
+                    <option value="all">All Quizzes</option>
+                    {quizHistory.map((q) => (
+                      <option key={q.note_id} value={String(q.note_id)}>
+                        {q.title} ({q.attendee_count} submitted)
+                      </option>
                     ))}
-                  </tbody>
-                </table>
+                  </select>
+                  {resultFilterNoteId && (
+                    <button
+                      type="button"
+                      className="view-pill"
+                      onClick={() => {
+                        setResultFilterNoteId(null);
+                        setResultFilterTitle("");
+                      }}
+                    >
+                      Show All Results
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="pill-cta"
+                    onClick={() => refreshStaffResults()}
+                  >
+                    Refresh Results
+                  </button>
+                </div>
               </div>
-            )}
-          </section>
+              {displayedResults.length === 0 ? (
+                <p className="muted">No student submissions yet for this quiz.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Student Name</th>
+                        <th>Roll No / Email</th>
+                        <th>Quiz Title</th>
+                        <th>Score</th>
+                        <th>Time</th>
+                        <th>Date</th>
+                        <th>Report</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayedResults.map((r) => (
+                        <tr key={r.attempt_id}>
+                          <td><strong>{r.student_name}</strong></td>
+                          <td className="muted">{r.student_roll || "-"}</td>
+                          <td>{r.quiz_title}</td>
+                          <td>{r.score}/{r.total} ({r.percentage}%)</td>
+                          <td className="muted">{formatSeconds(r.time_taken_seconds || 0)}</td>
+                          <td className="muted">{(r.date || "").slice(0, 10)}</td>
+                          <td>
+                            <a
+                              className="view-pill"
+                              style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+                              href={`/api/attempts/${r.attempt_id}/download`}
+                              download
+                            >
+                              Download
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           );
         })()}
 
@@ -2952,112 +2874,112 @@ export default function App() {
             ? studentResults.filter((r) => classNoteIds.has(String(r.note_id)))
             : studentResults;
           return (
-          <section className="panel" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "20px" }}>
-            <div className="panel-head" style={{ marginBottom: 0 }}>
-              <div>
-                <h1 style={{ margin: 0, fontSize: "1.4rem" }}>
-                  Analytics {selectedClass ? `— ${selectedClass.name}` : ""}
-                </h1>
-                <div className="muted">Overall student marks bar chart filtered by class.</div>
+            <section className="panel" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "20px" }}>
+              <div className="panel-head" style={{ marginBottom: 0 }}>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: "1.4rem" }}>
+                    Analytics {selectedClass ? `— ${selectedClass.name}` : ""}
+                  </h1>
+                  <div className="muted">Overall student marks bar chart filtered by class.</div>
+                </div>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <select
+                    className="filter-select"
+                    value={analyticsClassId}
+                    onChange={(e) => setAnalyticsClassId(e.target.value)}
+                  >
+                    <option value="all">All Classes</option>
+                    {classesList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} {c.dept ? `(${c.dept})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="view-pill" onClick={() => refreshStaffResults()}>
+                    Refresh
+                  </button>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                <select
-                  className="filter-select"
-                  value={analyticsClassId}
-                  onChange={(e) => setAnalyticsClassId(e.target.value)}
-                >
-                  <option value="all">All Classes</option>
-                  {classesList.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} {c.dept ? `(${c.dept})` : ""}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className="view-pill" onClick={() => refreshStaffResults()}>
-                  Refresh
-                </button>
-              </div>
-            </div>
 
-            <div style={{ background: "#262626", padding: "18px", borderRadius: "14px" }}>
-              <strong style={{ display: "block", marginBottom: "14px" }}>
-                Overall Student Marks (%) {selectedClass ? `— ${selectedClass.name}` : ""}
-              </strong>
-              {filteredMarks.length === 0 ? (
-                <p className="muted">
-                  {selectedClass
-                    ? `No student submissions yet for quizzes assigned to ${selectedClass.name}.`
-                    : "No student submissions yet. Once students submit quizzes, their marks bar chart will appear here."}
-                </p>
-              ) : (
-                <div style={{ display: "flex", alignItems: "flex-end", gap: "14px", height: "220px", padding: "16px 8px 8px", borderBottom: "1px solid #444444", overflowX: "auto" }}>
-                  {filteredMarks.map((r) => (
-                    <div
-                      key={r.attempt_id}
-                      style={{
-                        minWidth: "64px",
-                        flex: 1,
-                        height: "100%",
-                        display: "flex",
-                        flexDirection: "column",
-                        justifyContent: "flex-end",
-                        alignItems: "center",
-                        gap: "6px",
-                      }}
-                    >
-                      <span style={{ fontSize: "0.78rem", color: "#efefef", fontWeight: 700 }}>
-                        {r.percentage}%
-                      </span>
+              <div style={{ background: "#262626", padding: "18px", borderRadius: "14px" }}>
+                <strong style={{ display: "block", marginBottom: "14px" }}>
+                  Overall Student Marks (%) {selectedClass ? `— ${selectedClass.name}` : ""}
+                </strong>
+                {filteredMarks.length === 0 ? (
+                  <p className="muted">
+                    {selectedClass
+                      ? `No student submissions yet for quizzes assigned to ${selectedClass.name}.`
+                      : "No student submissions yet. Once students submit quizzes, their marks bar chart will appear here."}
+                  </p>
+                ) : (
+                  <div style={{ display: "flex", alignItems: "flex-end", gap: "14px", height: "220px", padding: "16px 8px 8px", borderBottom: "1px solid #444444", overflowX: "auto" }}>
+                    {filteredMarks.map((r) => (
                       <div
-                        title={`${r.student_name} - ${r.quiz_title}: ${r.score}/${r.total} (${r.percentage}%)`}
+                        key={r.attempt_id}
                         style={{
-                          width: "100%",
-                          maxWidth: "46px",
-                          height: `${Math.max(6, r.percentage)}%`,
-                          background: "#e5e5e5",
-                          borderRadius: "8px 8px 0 0",
-                          transition: "height 0.2s ease",
-                        }}
-                      />
-                      <span
-                        style={{
-                          fontSize: "0.72rem",
-                          color: "#b0b0b0",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          maxWidth: "70px",
+                          minWidth: "64px",
+                          flex: 1,
+                          height: "100%",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "flex-end",
+                          alignItems: "center",
+                          gap: "6px",
                         }}
                       >
-                        {r.student_name}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                        <span style={{ fontSize: "0.78rem", color: "#efefef", fontWeight: 700 }}>
+                          {r.percentage}%
+                        </span>
+                        <div
+                          title={`${r.student_name} - ${r.quiz_title}: ${r.score}/${r.total} (${r.percentage}%)`}
+                          style={{
+                            width: "100%",
+                            maxWidth: "46px",
+                            height: `${Math.max(6, r.percentage)}%`,
+                            background: "#e5e5e5",
+                            borderRadius: "8px 8px 0 0",
+                            transition: "height 0.2s ease",
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontSize: "0.72rem",
+                            color: "#b0b0b0",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            maxWidth: "70px",
+                          }}
+                        >
+                          {r.student_name}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            <div style={{ background: "#262626", padding: "18px", borderRadius: "14px" }}>
-              <strong style={{ display: "block", marginBottom: "12px" }}>Topic Performance</strong>
-              {dashboard.topics.length === 0 ? (
-                <p className="muted">No topic accuracy data yet.</p>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-                  {dashboard.topics.map((t) => (
-                    <div key={t.topic}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "6px" }}>
-                        <span>{t.topic}</span>
-                        <span className="muted">{t.correct}/{t.total} ({t.accuracy}%)</span>
+              <div style={{ background: "#262626", padding: "18px", borderRadius: "14px" }}>
+                <strong style={{ display: "block", marginBottom: "12px" }}>Topic Performance</strong>
+                {dashboard.topics.length === 0 ? (
+                  <p className="muted">No topic accuracy data yet.</p>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                    {dashboard.topics.map((t) => (
+                      <div key={t.topic}>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "6px" }}>
+                          <span>{t.topic}</span>
+                          <span className="muted">{t.correct}/{t.total} ({t.accuracy}%)</span>
+                        </div>
+                        <div style={{ height: "8px", borderRadius: "999px", background: "#333333", overflow: "hidden" }}>
+                          <div style={{ width: `${t.accuracy}%`, height: "100%", background: "#efefef" }} />
+                        </div>
                       </div>
-                      <div style={{ height: "8px", borderRadius: "999px", background: "#333333", overflow: "hidden" }}>
-                        <div style={{ width: `${t.accuracy}%`, height: "100%", background: "#efefef" }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
           );
         })()}
 
@@ -3654,49 +3576,49 @@ export default function App() {
               const totalCorrect = studentResults.reduce((s, r) => s + (r.score || 0), 0);
               const accuracy = totalQs ? Math.round((totalCorrect / totalQs) * 100) : 0;
               return (
-              <div style={{ background: "#262626", padding: "18px", borderRadius: "14px", display: "flex", flexDirection: "column", gap: "14px" }}>
-                <strong>Student & Results</strong>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "10px" }}>
-                  {[
-                    ["Total Quizzes", quizHistory.length],
-                    ["Average Score", `${avgScore}%`],
-                    ["Highest Score", `${highScore}%`],
-                    ["Total Questions", totalQs],
-                    ["Accuracy Rate", `${accuracy}%`],
-                  ].map(([lbl, val]) => (
-                    <div key={lbl} style={{ background: "#1e1e1e", padding: "12px", borderRadius: "10px" }}>
-                      <div className="muted" style={{ fontSize: "0.74rem" }}>{lbl}</div>
-                      <div style={{ fontSize: "1.35rem", fontWeight: 700, marginTop: "2px" }}>{val}</div>
-                    </div>
-                  ))}
+                <div style={{ background: "#262626", padding: "18px", borderRadius: "14px", display: "flex", flexDirection: "column", gap: "14px" }}>
+                  <strong>Student & Results</strong>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "10px" }}>
+                    {[
+                      ["Total Quizzes", quizHistory.length],
+                      ["Average Score", `${avgScore}%`],
+                      ["Highest Score", `${highScore}%`],
+                      ["Total Questions", totalQs],
+                      ["Accuracy Rate", `${accuracy}%`],
+                    ].map(([lbl, val]) => (
+                      <div key={lbl} style={{ background: "#1e1e1e", padding: "12px", borderRadius: "10px" }}>
+                        <div className="muted" style={{ fontSize: "0.74rem" }}>{lbl}</div>
+                        <div style={{ fontSize: "1.35rem", fontWeight: 700, marginTop: "2px" }}>{val}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="pill-cta"
+                      onClick={() => {
+                        const csv = [
+                          "Student Name,Roll No,Quiz Title,Score,Total,Percentage,Date",
+                          ...studentResults.map((r) =>
+                            `"${r.student_name}","${r.student_roll}","${r.quiz_title}",${r.score},${r.total},${r.percentage}%,"${r.date}"`
+                          ),
+                        ].join("\n");
+                        const blob = new Blob([csv], { type: "text/csv" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = "student-results.csv";
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                    >
+                      Export Results (CSV)
+                    </button>
+                    <button type="button" className="view-pill" style={{ minHeight: "44px" }} onClick={() => setPage("student_results")}>
+                      View Quiz History & Results
+                    </button>
+                  </div>
                 </div>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="pill-cta"
-                    onClick={() => {
-                      const csv = [
-                        "Student Name,Roll No,Quiz Title,Score,Total,Percentage,Date",
-                        ...studentResults.map((r) =>
-                          `"${r.student_name}","${r.student_roll}","${r.quiz_title}",${r.score},${r.total},${r.percentage}%,"${r.date}"`
-                        ),
-                      ].join("\n");
-                      const blob = new Blob([csv], { type: "text/csv" });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = "student-results.csv";
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                  >
-                    Export Results (CSV)
-                  </button>
-                  <button type="button" className="view-pill" style={{ minHeight: "44px" }} onClick={() => setPage("student_results")}>
-                    View Quiz History & Results
-                  </button>
-                </div>
-              </div>
               );
             })()}
 
